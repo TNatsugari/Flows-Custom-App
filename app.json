@@ -1,0 +1,17 @@
+{
+  "name": "Maintenance Window Planner",
+  "description": "Planning best timing for maintenances.",
+  "externalId": "mw-planner",
+  "versionTag": "0.0.1",
+  "infra": "appsApi",
+  "deployments": [
+    {
+      "org": "cog-japan",
+      "project": "jp-demo",
+      "baseUrl": "https://cog-japan.fusion.cognite.com",
+      "published": false,
+      "deployClientId": "",
+      "deploySecretName": "COG_JAPAN_JP_DEMO_API"
+    }
+  ]
+}
