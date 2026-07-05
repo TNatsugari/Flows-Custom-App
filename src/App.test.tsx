@@ -3,9 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostAppAPI, ConnectToHostAppResult } from '@cognite/app-sdk';
 import { CogniteClient } from '@cognite/sdk';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import { mockDailyMaxHistory, mockTemperatureSeries } from '@/__mocks__/heat-window.fixtures';
 
 import App from './App';
+import {
+  HeatWindowPlannerViewModelContext,
+} from './features/heat-window-planner/hooks/useHeatWindowPlannerViewModel';
+import type { TemperatureSeriesCatalogService } from './features/heat-window-planner/services/TemperatureSeriesCatalogService';
+import type { TemperatureService } from './features/heat-window-planner/services/TemperatureService';
+import { HeatWindowAnalysisService } from './features/heat-window-planner/services/HeatWindowAnalysisService';
 
 type AppDeps = NonNullable<ComponentProps<typeof App>['deps']>;
 
@@ -40,6 +49,33 @@ function makeConnectedDeps(api = makeApi()): AppDeps {
   };
 }
 
+function TestProviders({ children }: { children: ReactNode }) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const catalogService: TemperatureSeriesCatalogService = {
+    listSeries: vi.fn(() => Promise.resolve(mockTemperatureSeries)),
+  };
+  const temperatureService: TemperatureService = {
+    fetchDailyMax: vi.fn(() => Promise.resolve(mockDailyMaxHistory)),
+  };
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <HeatWindowPlannerViewModelContext.Provider
+        value={{
+          useCogniteSdk: () => new CogniteClient({ appId: 'test', project: 'jp-demo', baseUrl: 'https://cognite.test', oidcTokenProvider: async () => 'token' }),
+          catalogServiceFactory: () => catalogService,
+          temperatureServiceFactory: () => temperatureService,
+          analysisServiceFactory: (ts) => new HeatWindowAnalysisService(ts),
+        }}
+      >
+        {children}
+      </HeatWindowPlannerViewModelContext.Provider>
+    </QueryClientProvider>
+  );
+}
+
 describe('App', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -50,50 +86,34 @@ describe('App', () => {
     expect(screen.getByText('Loading project...')).toBeInTheDocument();
   });
 
-  it('renders splash with deployment targets and checklist copy', async () => {
-    render(<App deps={makeConnectedDeps()} />);
-    await waitFor(() => expect(screen.getByText('Welcome to Flows custom apps')).toBeInTheDocument());
-    expect(screen.getByText('App deployment checklist')).toBeInTheDocument();
-    expect(screen.getByText('Plan')).toBeInTheDocument();
-    expect(screen.getByText('Explore')).toBeInTheDocument();
-    expect(screen.getByText('Deploy')).toBeInTheDocument();
-    expect(screen.getByText('Support')).toBeInTheDocument();
-    expect(screen.getByText('Help & feedback')).toBeInTheDocument();
-    expect(screen.getByText('Your app will deploy to')).toBeInTheDocument();
-    expect(screen.getByText('org')).toBeInTheDocument();
-    expect(screen.getByText('and project')).toBeInTheDocument();
-    expect(screen.getByText('cog-japan')).toBeInTheDocument();
-    expect(screen.getByText('jp-demo')).toBeInTheDocument();
-    expect(screen.getAllByText(/SPEC\.md/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/apps deploy --interactive/)).toBeInTheDocument();
-  });
-
-  it('syncs internal state when the open step changes', async () => {
-    const api = makeApi();
-    render(<App deps={makeConnectedDeps(api)} />);
-    await waitFor(() => expect(screen.getByText('App deployment checklist')).toBeInTheDocument());
-
-    await userEvent.click(screen.getByText('Explore'));
-
-    expect(api.syncInternalState).toHaveBeenCalledWith(
-      JSON.stringify({ openStep: 'Explore' })
+  it('renders maintenance window planner', async () => {
+    render(
+      <TestProviders>
+        <App deps={makeConnectedDeps()} />
+      </TestProviders>,
     );
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Maintenance Window Planner' })).toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Temperature time series')).toBeInTheDocument();
   });
 
-  it('restores the open step from initial state', async () => {
+  it('syncs planner state when series selection changes', async () => {
     const api = makeApi();
-    const deps: AppDeps = {
-      connectToHostApp: vi.fn<AppDeps['connectToHostApp']>(() =>
-        Promise.resolve({ api, initialState: JSON.stringify({ openStep: 'Deploy' }) })
-      ),
-      createClient: vi.fn<AppDeps['createClient']>((config) => new CogniteClient(config)),
-    };
-    render(<App deps={deps} />);
-    await waitFor(() => expect(screen.getByText('App deployment checklist')).toBeInTheDocument());
+    render(
+      <TestProviders>
+        <App deps={makeConnectedDeps(api)} />
+      </TestProviders>,
+    );
+    await waitFor(() => expect(screen.getByLabelText('Temperature time series')).toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Temperature time series' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'North Plant' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /deploy/i })).toHaveAttribute('aria-expanded', 'true')
+      expect(api.syncInternalState).toHaveBeenCalledWith(
+        expect.stringContaining('"selectedSeriesExternalId":"ts-temp-north"'),
+      ),
     );
-    expect(screen.getByRole('button', { name: /plan/i })).toHaveAttribute('aria-expanded', 'false');
   });
 });

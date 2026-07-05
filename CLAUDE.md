@@ -1,5 +1,13 @@
 # Coding Standards
 
+<!-- SPECKIT START -->
+## Active feature plan
+
+**Feature**: [Heat-Aware Maintenance Window Planner](specs/001-heat-window-planner/plan.md)  
+**Spec**: [specs/001-heat-window-planner/spec.md](specs/001-heat-window-planner/spec.md)  
+**Tasks**: [tasks.md](specs/001-heat-window-planner/tasks.md) — run `/speckit.implement` to build
+<!-- SPECKIT END -->
+
 ## 0. Product Spec (spec-driven development)
 
 This app uses [github/spec-kit](https://github.com/github/spec-kit) for spec-driven development. Specs live under `specs/<NNN>-<feature-name>/spec.md`, one directory per feature.

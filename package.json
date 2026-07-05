@@ -20,18 +20,16 @@
     "lint:fix": "eslint . --fix --ext .js,.mjs,.cjs,.ts,.tsx",
     "deploy": "npx @cognite/cli@latest apps deploy --interactive",
     "activate": "npx @cognite/cli@latest apps activate --interactive",
-    "setup-https": "npx @cognite/cli@latest apps setup-https"
+    "setup-https": "npx @cognite/cli@latest apps setup-https",
+    "discover:cdf": "node scripts/discover-cdf-bindings.mjs"
   },
   "dependencies": {
-    "@cognite/aura": "^0.2.0",
+    "@cognite/aura": "^0.3.2",
     "@cognite/sdk": "^10.10.0",
     "@cognite/app-sdk": "^0.8.0",
-    "@tabler/icons-react": "^3.35.0",
     "@tanstack/react-query": "^5.90.10",
-    "clsx": "^2.1.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "tailwind-merge": "^3.4.0"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@eslint/js": "9.39.4",
